@@ -1,5 +1,6 @@
 import {
   isCustomChain,
+  isExternalChain,
   isSnowbridge,
   isSubstrateBridge,
   replaceBigInt,
@@ -8,12 +9,14 @@ import {
 
 import { InvalidCurrencyError } from '../../errors'
 import type { TAssetInfo, TCurrencyInput, TCustomCtx } from '../../types'
+import { getAssetsImpl } from '../assets'
 import { Foreign, Native } from '../assetSelectors'
 import { isCustomAsset } from '../customAssets'
 import { isStableCoinAsset } from '../isStableCoinAsset'
 import { isSystemAsset } from '../isSystemAsset'
 import { findAssetInfoImpl } from './findAssetInfo'
 import { findAssetInfoOrThrowImpl } from './findAssetInfoOrThrow'
+import { findBestMatches } from './findBestMatches'
 import { findStablecoinAssets } from './findStablecoinAssets'
 
 const findAssetInfoOnSubBridgeDest = <TCustomChain extends string = never>(
@@ -72,7 +75,25 @@ const resolveAssetOnDest = <TCustomChain extends string = never>(
     if (match) return match
   }
 
-  return findAssetInfoImpl(destination, { location: resolvedOriginAsset.location }, null, ctx)
+  const locationMatch = findAssetInfoImpl(
+    destination,
+    { location: resolvedOriginAsset.location },
+    null,
+    ctx
+  )
+  if (locationMatch) return locationMatch
+
+  if (isExternalChain(origin)) {
+    if (destination === 'Mythos' && resolvedOriginAsset.symbol === 'MYTH') {
+      return findAssetInfoImpl(destination, { symbol: Native('MYTH') }, null, ctx)
+    }
+
+    const destSystemAssets = getAssetsImpl(destination, ctx).filter(isSystemAsset)
+    const systemMatches = findBestMatches(destSystemAssets, resolvedOriginAsset.symbol)
+    if (systemMatches.length > 0) return systemMatches[0]
+  }
+
+  return null
 }
 
 export const findAssetInfoOnDestImpl = <TCustomChain extends string = never>(

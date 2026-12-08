@@ -1,4 +1,9 @@
-import { isSnowbridge, isSubstrateBridge, type TChain } from '@paraspell/sdk-common'
+import {
+  isExternalChain,
+  isSnowbridge,
+  isSubstrateBridge,
+  type TChain
+} from '@paraspell/sdk-common'
 
 import type { TAssetInfo, TCustomCtx } from '../types'
 import { getAssetsImpl, getNativeAssetSymbolImpl } from './assets'
@@ -42,6 +47,17 @@ export const getSupportedAssetsImpl = <TCustomChain extends string = never>(
     const mythosNative =
       origin === 'Mythos' ? originAssets.filter(asset => asset.symbol === 'MYTH') : []
     return [...systemAssets, ...mythosNative, ...supportedAssets]
+  }
+
+  if (isExternalChain(origin)) {
+    const destSystemAssets = destinationAssets.filter(isSystemAsset)
+    const bridgedAssets = originAssets.filter(
+      asset =>
+        !supportedAssets.some(s => isAssetEqual(s, asset)) &&
+        (findBestMatches(destSystemAssets, asset.symbol).length > 0 ||
+          (destination === 'Mythos' && asset.symbol === 'MYTH'))
+    )
+    return [...bridgedAssets, ...supportedAssets]
   }
 
   return supportedAssets

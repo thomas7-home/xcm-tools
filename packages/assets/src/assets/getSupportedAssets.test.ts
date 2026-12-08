@@ -106,4 +106,38 @@ describe('getSupportedAssets', () => {
 
     expect(getSupportedAssets('Mythos', 'Ethereum')).toEqual([mythAsset])
   })
+
+  it('should include bridged system assets for Ethereum to Substrate transfers without duplicates', () => {
+    const ethDotAsset = createAsset(
+      'DOT',
+      createEthLocation('0x196c20da81fbc324ecdf55501e95ce9f0bd84d14')
+    )
+    const ethKsmAsset = createAsset(
+      'KSM',
+      createEthLocation('0x12bbfdc9e813614eef8dc8a2560b0efbeaf7c2ab')
+    )
+    mockAssets({
+      Ethereum: [ethDotAsset, ethKsmAsset, cgtAsset],
+      AssetHubPolkadot: [dotAsset, ksmAsset, cgtAsset]
+    })
+
+    expect(getSupportedAssets('Ethereum', 'AssetHubPolkadot')).toEqual([
+      ethDotAsset,
+      ethKsmAsset,
+      cgtAsset
+    ])
+  })
+
+  it('should include MYTH for Ethereum to Mythos transfers', () => {
+    const ethMythAsset = createAsset(
+      'MYTH',
+      createEthLocation('0xba41ddf06b7ffd89d1267b5a93bfef2424eb2003')
+    )
+    mockAssets({
+      Ethereum: [ethMythAsset],
+      Mythos: [mythAsset]
+    })
+
+    expect(getSupportedAssets('Ethereum', 'Mythos')).toEqual([ethMythAsset])
+  })
 })

@@ -279,6 +279,86 @@ describe('findAssetOnDest', () => {
     expect(result).toEqual(ethereumMyth)
   })
 
+  it('should find MYTH by symbol on Mythos when origin is Ethereum', () => {
+    const currencyInput: TCurrencyInput = { symbol: 'MYTH' }
+    const ethereumMyth: TAssetInfo = {
+      symbol: 'MYTH',
+      assetId: '0xba41ddf06b7ffd89d1267b5a93bfef2424eb2003',
+      decimals: 18,
+      existentialDeposit: '1000',
+      location: {
+        parents: 2,
+        interior: {
+          X2: [
+            { GlobalConsensus: { Ethereum: { chainId: 1 } } },
+            {
+              AccountKey20: {
+                network: null,
+                key: '0xba41ddf06b7ffd89d1267b5a93bfef2424eb2003'
+              }
+            }
+          ]
+        }
+      }
+    }
+    const mythosNative: TAssetInfo = {
+      symbol: 'MYTH',
+      isNative: true,
+      decimals: 18,
+      existentialDeposit: '1000',
+      location: { parents: 1, interior: { X1: [{ Parachain: 3369 }] } }
+    }
+
+    vi.mocked(findAssetInfoOrThrowImpl).mockReturnValueOnce(ethereumMyth)
+    vi.mocked(findAssetInfoImpl).mockReturnValueOnce(null).mockReturnValueOnce(mythosNative)
+
+    const result = findAssetInfoOnDest('Ethereum', 'Mythos', currencyInput)
+
+    expect(findAssetInfoImpl).toHaveBeenNthCalledWith(
+      2,
+      'Mythos',
+      { symbol: Native('MYTH') },
+      null,
+      undefined
+    )
+    expect(result).toEqual(mythosNative)
+  })
+
+  it('should resolve canonical system asset on AssetHubPolkadot when origin is Ethereum', () => {
+    const currencyInput: TCurrencyInput = { symbol: 'DOT' }
+    const ethereumDot: TAssetInfo = {
+      symbol: 'DOT',
+      assetId: '0x196c20da81fbc324ecdf55501e95ce9f0bd84d14',
+      decimals: 10,
+      existentialDeposit: '0',
+      location: {
+        parents: 2,
+        interior: {
+          X2: [
+            { GlobalConsensus: { Ethereum: { chainId: 1 } } },
+            {
+              AccountKey20: {
+                network: null,
+                key: '0x196c20da81fbc324ecdf55501e95ce9f0bd84d14'
+              }
+            }
+          ]
+        }
+      }
+    }
+
+    vi.mocked(findAssetInfoOrThrowImpl).mockReturnValueOnce(ethereumDot)
+    vi.mocked(findAssetInfoImpl).mockReturnValueOnce(null)
+
+    const result = findAssetInfoOnDest('Ethereum', 'AssetHubPolkadot', currencyInput)
+
+    expect(result).toMatchObject({
+      symbol: 'DOT',
+      isNative: true,
+      location: { parents: 1, interior: { Here: null } }
+    })
+  })
+
   it('should use provided origin asset instead of resolving when available', () => {
     const currencyInput: TCurrencyInput = { symbol: mockAssetSymbol }
 
