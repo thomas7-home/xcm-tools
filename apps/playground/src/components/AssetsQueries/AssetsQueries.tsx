@@ -117,13 +117,13 @@ export const AssetsQueries = () => {
         shouldUsePost
           ? {
               chain,
-              destination,
+              ...(destination ? { destination } : {}),
               address,
               ...(resolvedCurrency ? { currency: resolvedCurrency } : {}),
             }
           : {
               origin: chain,
-              destination,
+              ...(destination ? { destination } : {}),
             },
         endpoint,
         shouldUsePost ? 'POST' : 'GET',

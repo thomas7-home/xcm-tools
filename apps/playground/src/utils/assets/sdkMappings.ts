@@ -39,12 +39,14 @@ export const callSdkFunc = async (
       return Promise.resolve(getAssetReserveChain(chain, location));
     },
     ASSET_INFO: () =>
-      Promise.resolve(findAssetInfo(chain, resolvedCurrency!, destination)),
+      Promise.resolve(
+        findAssetInfo(chain, resolvedCurrency!, destination ?? undefined),
+      ),
     RELAYCHAIN_SYMBOL: () => Promise.resolve(getRelayChainSymbol(chain)),
     NATIVE_ASSETS: () => Promise.resolve(getNativeAssets(chain)),
     OTHER_ASSETS: () => Promise.resolve(getOtherAssets(chain)),
     SUPPORTED_ASSETS: () =>
-      Promise.resolve(getSupportedAssets(chain, destination)),
+      Promise.resolve(getSupportedAssets(chain, destination!)),
     FEE_ASSETS: () => Promise.resolve(getFeeAssets(chain)),
     ALL_SYMBOLS: () => Promise.resolve(getAllAssetsSymbols(chain)),
     PARA_ID: () => Promise.resolve(getParaId(chain)),

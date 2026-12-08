@@ -4,7 +4,6 @@ import type { TChain, TSubstrateChain } from '@paraspell/sdk';
 import {
   CHAINS,
   EXTERNAL_CHAINS,
-  isRelayChain,
   PARACHAINS,
   SUBSTRATE_CHAINS,
 } from '@paraspell/sdk';
@@ -32,7 +31,7 @@ import { ParachainSelect } from '../ParachainSelect/ParachainSelect';
 type FormValues = {
   func: TAssetsQuery;
   chain: TSubstrateChain;
-  destination: TChain;
+  destination: TChain | null;
   currency: TCurrencyEntryBase;
   address: string;
   useApi: boolean;
@@ -96,30 +95,42 @@ export const AssetsQueriesForm: FC<Props> = ({ onSubmit, loading }) => {
     func === 'ASSET_INFO' ||
     func === 'ASSET_RESERVE_CHAIN' ||
     func === 'HAS_DRY_RUN_SUPPORT' ||
+    func === 'CONVERT_SS58' ||
     func === 'ALL_SYMBOLS';
+
+  const substrateOnly =
+    func === 'ASSET_RESERVE_CHAIN' ||
+    func === 'HAS_DRY_RUN_SUPPORT' ||
+    func === 'CONVERT_SS58';
 
   const optionalCurrency = func === 'EXISTENTIAL_DEPOSIT';
 
   const shouldHideChain =
     func === 'ETHEREUM_BRIDGE_STATUS' || func === 'PARA_ETH_FEES';
 
-  const chainList = supportsRelayChains
-    ? CHAINS
-    : [...PARACHAINS, ...EXTERNAL_CHAINS];
+  const chainList = substrateOnly
+    ? SUBSTRATE_CHAINS
+    : supportsRelayChains
+      ? CHAINS
+      : [...PARACHAINS, ...EXTERNAL_CHAINS];
 
   useEffect(() => {
-    if (!chainList.includes(chain as (typeof chainList)[0])) {
+    if (!(chainList as readonly string[]).includes(chain)) {
       form.setFieldValue('chain', 'Acala');
     }
   }, [chainList, chain]);
+
+  useEffect(() => {
+    if (func === 'SUPPORTED_ASSETS' && !form.values.destination) {
+      form.setFieldValue('destination', 'Astar');
+    }
+  }, [func, form.values.destination]);
 
   const onSelectFunctionClick = () => {
     if (showCurrency) {
       form.setFieldValue('currency', DEFAULT_CURRENCY_ENTRY_BASE);
     }
   };
-
-  const isRelay = isRelayChain(chain);
 
   const onSubmitInternal = (values: FormValues) => {
     const resolved = resolveCurrencyAsset(values.currency, currencyMap);
@@ -173,7 +184,6 @@ export const AssetsQueriesForm: FC<Props> = ({ onSubmit, loading }) => {
               fieldValue={currency}
               currencyOptions={currencyOptions}
               required={!optionalCurrency}
-              disabled={isRelay}
               label={`Currency${optionalCurrency ? ' (optional)' : ''}`}
               onClear={
                 optionalCurrency
