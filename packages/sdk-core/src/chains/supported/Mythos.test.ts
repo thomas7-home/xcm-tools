@@ -104,17 +104,22 @@ describe('Mythos', () => {
       },
       scenario: 'ParaToPara',
       destination: 'Ethereum',
+      version: Version.V5,
       sender: '0x1234567890123456789012345678901234567890',
       recipient: '0x0987654321098765432109876543210987654321'
     } as TPolkadotXCMTransferOptions<unknown, unknown, unknown>
 
     beforeEach(() => {
+      vi.clearAllMocks()
       vi.spyOn(mythos, 'getNativeAssetSymbol').mockReturnValue('MYTH')
 
       vi.spyOn(mockApi, 'clone').mockReturnValue(mockApi)
       vi.spyOn(mockApi, 'init').mockResolvedValue(undefined)
       vi.spyOn(mockApi, 'queryRuntimeApi').mockResolvedValue(1000n)
       vi.spyOn(mockApi, 'deserializeExtrinsics').mockResolvedValue('ethereum_tx_result')
+      vi.spyOn(mockApi, 'findAssetInfoOrThrow').mockReturnValue(ethAsset)
+      vi.spyOn(mockApi, 'getParaId').mockReturnValue(3369)
+      vi.mocked(getMythosOriginFee).mockResolvedValue(200n)
     })
 
     it('should handle Ethereum transfers with createTypeAndThenTransfer', async () => {
@@ -161,6 +166,31 @@ describe('Mythos', () => {
             assets_transfer_type: 'DestinationReserve',
             fees_transfer_type: 'Teleport',
             weight_limit: 'Unlimited'
+          })
+        })
+      )
+      expect(transferPolkadotXcm).not.toHaveBeenCalled()
+    })
+
+    it('should honor input.version instead of hardcoded V5 and skip transferPolkadotXcm for Ethereum', async () => {
+      vi.mocked(generateMessageId).mockResolvedValue('message_id_v4')
+      vi.mocked(getParaEthTransferFees).mockResolvedValue([500n, 300n])
+      vi.mocked(createCustomXcmOnDest).mockReturnValue({
+        [Version.V4]: []
+      })
+
+      const spy = vi.spyOn(mockApi, 'deserializeExtrinsics')
+
+      await mythos.transferPolkadotXCM({ ...mockEthereumInput, version: Version.V4 })
+
+      expect(transferPolkadotXcm).not.toHaveBeenCalled()
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          params: expect.objectContaining({
+            dest: expect.objectContaining({ [Version.V4]: expect.any(Object) }),
+            assets: expect.objectContaining({ [Version.V4]: expect.any(Array) }),
+            remote_fees_id: expect.objectContaining({ [Version.V4]: expect.any(Object) }),
+            custom_xcm_on_dest: { [Version.V4]: [] }
           })
         })
       )

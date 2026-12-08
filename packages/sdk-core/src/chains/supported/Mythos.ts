@@ -95,21 +95,17 @@ class Mythos<TApi, TRes, TSigner, TCustomChain extends string = never>
   async transferPolkadotXCM(
     input: TPolkadotXCMTransferOptions<TApi, TRes, TSigner, TCustomChain>
   ): Promise<TRes> {
-    const { api, destination, scenario } = input
+    const { api, destination, scenario, version } = input
 
     if (scenario !== 'ParaToPara') {
       throw new ScenarioNotSupportedError({ chain: this.chain, scenario })
     }
 
-    const defaultTx = await transferPolkadotXcm(input)
-
-    if (destination == 'Ethereum') {
-      return api.deserializeExtrinsics(
-        await createTypeAndThenTransfer(input, this.chain, this.version)
-      )
+    if (destination === 'Ethereum') {
+      return api.deserializeExtrinsics(await createTypeAndThenTransfer(input, this.chain, version))
     }
 
-    return defaultTx
+    return transferPolkadotXcm(input)
   }
 
   shouldUseNativeAssetTeleport(): boolean {
