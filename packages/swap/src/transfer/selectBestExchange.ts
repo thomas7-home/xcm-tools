@@ -1,4 +1,4 @@
-import { convertBuilderConfig } from '@paraspell/sdk-core';
+import { convertBuilderConfig, findAssetInfo } from '@paraspell/sdk-core';
 
 import type ExchangeChain from '../exchanges/ExchangeChain';
 import type { TCommonRouterOptions, TExchangeInfo, TTransformedOptions } from '../types';
@@ -25,6 +25,13 @@ export const selectBestExchange = async <TApi, TRes, TSigner, TCustomChain exten
         assetFrom: assetFromExchange,
         assetTo,
       };
+      const { from, to, sender, recipient } = options;
+      const assetFromOrigin =
+        from && originApi && from !== dex.chain
+          ? findAssetInfo(from, options.currencyFrom)
+          : undefined;
+      const destAddress = recipient ?? sender;
+
       const modifiedOptions: TTransformedOptions<
         TCommonRouterOptions<TApi, TRes, TSigner, TCustomChain>,
         TApi,
@@ -34,11 +41,26 @@ export const selectBestExchange = async <TApi, TRes, TSigner, TCustomChain exten
       > = {
         ...options,
         amount: BigInt(parsedAmount),
+        origin:
+          from && originApi && from !== dex.chain && assetFromOrigin
+            ? {
+                api: originApi,
+                chain: from,
+                assetFrom: assetFromOrigin,
+              }
+            : undefined,
         exchange: exchangeInfo,
+        destination:
+          to && to !== dex.chain && destAddress
+            ? {
+                chain: to,
+                address: destAddress,
+              }
+            : undefined,
         // Recipient does not affect the quote. Use the sender so swapCurrency does not reject
         // exchanges without supportsRecipient, which may still swap via execute
-        recipient: options.sender,
-        feeCalcAddress: determineFeeCalcAddress(options.sender, options.recipient),
+        recipient: sender,
+        feeCalcAddress: determineFeeCalcAddress(sender, recipient),
       };
       const toDestTxFee = await calculateFromExchangeFee(modifiedOptions);
 

@@ -81,8 +81,89 @@ describe('selectBestExchange', () => {
     expect(result).toBe(dex);
 
     expect(calculateFromExchangeFee).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(calculateFromExchangeFee).mock.calls[0][0].destination).toEqual({
+      chain: baseOptions.to,
+      address: baseOptions.recipient,
+    });
 
     expect(vi.mocked(spy).mock.calls[0][1]).toBe(fee);
+  });
+
+  it('populates origin and destination on modifiedOptions when they differ from the exchange', async () => {
+    const dex = dummyDex(); // chain: 'Acala'
+    const originApi = { mockOrigin: true };
+    const crossChainOptions: TBuildTransactionsOptions<unknown, unknown, unknown> = {
+      ...MOCK_TRANSFER_OPTIONS,
+      from: 'Polkadot',
+      to: 'Hydration',
+      currencyFrom: { symbol: 'DOT' },
+      currencyTo: { symbol: 'HDX' },
+      exchange: 'Acala',
+      api: mockApi,
+    };
+
+    vi.mocked(selectBestExchangeCommon).mockImplementation(
+      async (_options, _originApi, candidateFn) => {
+        await candidateFn(
+          dex,
+          crossChainOptions.currencyFrom as TAssetInfo,
+          crossChainOptions.currencyTo as TAssetInfo,
+          _options,
+          '10000000000',
+        );
+        return dex;
+      },
+    );
+
+    const swapSpy = vi.spyOn(dex, 'swapCurrency');
+
+    await selectBestExchange(crossChainOptions, originApi);
+
+    const feeCallArg = vi.mocked(calculateFromExchangeFee).mock.calls[0][0];
+    expect(feeCallArg.origin).toMatchObject({
+      api: originApi,
+      chain: 'Polkadot',
+      assetFrom: { symbol: 'DOT' },
+    });
+    expect(feeCallArg.destination).toEqual({
+      chain: 'Hydration',
+      address: crossChainOptions.recipient,
+    });
+    expect(vi.mocked(swapSpy).mock.calls[0][0].origin).toEqual(feeCallArg.origin);
+    expect(vi.mocked(swapSpy).mock.calls[0][0].destination).toEqual(feeCallArg.destination);
+  });
+
+  it('leaves origin and destination undefined when from and to equal the candidate exchange', async () => {
+    const dex = dummyDex(); // chain: 'Acala'
+    const originApi = { mockOrigin: true };
+    const sameChainOptions: TBuildTransactionsOptions<unknown, unknown, unknown> = {
+      ...MOCK_TRANSFER_OPTIONS,
+      from: 'Acala',
+      to: 'Acala',
+      currencyFrom: { symbol: 'ACA' },
+      currencyTo: { symbol: 'DOT' },
+      exchange: 'Acala',
+      api: mockApi,
+    };
+
+    vi.mocked(selectBestExchangeCommon).mockImplementation(
+      async (_options, _originApi, candidateFn) => {
+        await candidateFn(
+          dex,
+          sameChainOptions.currencyFrom as TAssetInfo,
+          sameChainOptions.currencyTo as TAssetInfo,
+          _options,
+          '10000000000',
+        );
+        return dex;
+      },
+    );
+
+    await selectBestExchange(sameChainOptions, originApi);
+
+    const feeCallArg = vi.mocked(calculateFromExchangeFee).mock.calls[0][0];
+    expect(feeCallArg.origin).toBeUndefined();
+    expect(feeCallArg.destination).toBeUndefined();
   });
 
   it('propagates errors from selectBestExchangeCommon (e.g. unsupported asset)', async () => {
