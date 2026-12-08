@@ -2769,6 +2769,15 @@ describe('PapiApi', () => {
       expect(spy).toHaveBeenCalledWith(rpcMethod, [`ss58(${hexKey})`])
       expect(result).toBe(returnedValue)
     })
+
+    it("should return '0x' when _request resolves to null or undefined", async () => {
+      const spy = vi.spyOn(mockPolkadotClient, '_request').mockResolvedValueOnce(null)
+
+      await expect(papiApi.getFromRpc('state', 'getStorage', '0xempty')).resolves.toBe('0x')
+
+      spy.mockResolvedValueOnce(undefined)
+      await expect(papiApi.getFromRpc('state', 'getStorage', '0xempty')).resolves.toBe('0x')
+    })
   })
 
   describe('getBridgeStatus', () => {

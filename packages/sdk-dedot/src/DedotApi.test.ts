@@ -41,6 +41,7 @@ vi.mock("dedot", () => ({
 vi.mock("dedot/utils", () => ({
   blake2AsHex: vi.fn().mockReturnValue("0xabcdef"),
   decodeAddress: vi.fn().mockReturnValue(new Uint8Array([1, 2, 3])),
+  encodeAddress: vi.fn().mockReturnValue("5EncodedAddress"),
   hexToU8a: vi
     .fn()
     .mockImplementation(
@@ -1328,6 +1329,56 @@ describe("DedotApi", () => {
         dedotApi.getFromRpc("state", "getStorage", "0xkey"),
       ).resolves.toBe("0xvalue");
       expect(rpcMethod).toHaveBeenCalledExactlyOnceWith("0xkey");
+    });
+
+    it("formats numeric RPC responses as 32-bit hex strings", async () => {
+      const rpcMethod = vi.fn().mockResolvedValue(58);
+      Object.assign(mockApiRaw.rpc, { system_accountNextIndex: rpcMethod });
+
+      await expect(
+        dedotApi.getFromRpc(
+          "system",
+          "accountNextIndex",
+          "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY",
+        ),
+      ).resolves.toBe("0x0000003a");
+    });
+
+    it("returns '0x' when RPC returns null or undefined", async () => {
+      const rpcMethod = vi.fn().mockResolvedValue(undefined);
+      Object.assign(mockApiRaw.rpc, { state_getStorage: rpcMethod });
+
+      await expect(
+        dedotApi.getFromRpc("state", "getStorage", "0xempty"),
+      ).resolves.toBe("0x");
+
+      rpcMethod.mockResolvedValueOnce(null);
+      await expect(
+        dedotApi.getFromRpc("state", "getStorage", "0xempty"),
+      ).resolves.toBe("0x");
+    });
+
+    it("converts 32-byte hex public keys to SS58 for system RPC calls", async () => {
+      const { isHex } = await import("dedot/utils");
+      vi.mocked(isHex).mockImplementation(
+        (v: unknown) => typeof v === "string" && /^0x[0-9a-fA-F]*$/.test(v),
+      );
+
+      const rpcMethod = vi.fn().mockResolvedValue(58);
+      Object.assign(mockApiRaw.rpc, { system_accountNextIndex: rpcMethod });
+
+      const hex32 =
+        "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d";
+      await expect(
+        dedotApi.getFromRpc("system", "accountNextIndex", hex32),
+      ).resolves.toBe("0x0000003a");
+      expect(rpcMethod).toHaveBeenCalledWith("5EncodedAddress");
+
+      const evmHex20 = "0x1111111111111111111111111111111111111111";
+      await dedotApi.getFromRpc("system", "accountNextIndex", evmHex20);
+      expect(rpcMethod).toHaveBeenLastCalledWith(evmHex20);
+
+      vi.mocked(isHex).mockReturnValue(false);
     });
 
     it("rejects missing RPC methods", async () => {

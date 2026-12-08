@@ -59,6 +59,7 @@ import { DedotClient, WsProvider } from "dedot";
 import {
   blake2AsHex,
   decodeAddress,
+  encodeAddress,
   hexToU8a,
   isHex,
   stringToU8a,
@@ -273,14 +274,31 @@ class DedotApi<TCustomChain extends string = never> extends PolkadotApi<
     return Promise.resolve(path?.includes("AccountId20") ?? false);
   }
 
-  async getFromRpc(module: string, method: string, key: string) {
+  async getFromRpc(
+    module: string,
+    method: string,
+    key: string,
+  ): Promise<string> {
     const rpcModule = (this.api.rpc as any)[`${module}_${method}`];
     if (!rpcModule) {
       throw new UnsupportedOperationError(
         `RPC method ${module}.${method} not available`,
       );
     }
-    return await rpcModule(key);
+    const param =
+      module === "system" && isHex(key) && hexToU8a(key).length === 32
+        ? encodeAddress(key)
+        : key;
+    const value = await rpcModule(param);
+    if (value === null || value === undefined) {
+      return "0x";
+    }
+    if (isHex(value)) {
+      return value;
+    }
+    return typeof value === "number" || typeof value === "bigint"
+      ? "0x" + value.toString(16).padStart(8, "0")
+      : String(value);
   }
 
   blake2AsHex(data: Uint8Array) {
