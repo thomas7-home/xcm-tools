@@ -23,12 +23,17 @@ export const executeRouterPlan = async <TApi, TRes, TSigner, TCustomChain extend
       routerPlan: plan,
     });
 
-    if (isChainEvm(chain)) {
-      // Evm signer is guaranteed to be defined here
-      // because of prior validation
-      txHashes.push(await api.signAndSubmitFinalized(tx, evmSigner as TSigner));
-    } else {
-      txHashes.push(await api.signAndSubmitFinalized(tx, signer));
+    const stepApi = await api.createApiForChain(chain);
+    try {
+      if (isChainEvm(chain)) {
+        // Evm signer is guaranteed to be defined here
+        // because of prior validation
+        txHashes.push(await stepApi.signAndSubmitFinalized(tx, evmSigner as TSigner));
+      } else {
+        txHashes.push(await stepApi.signAndSubmitFinalized(tx, signer));
+      }
+    } finally {
+      await stepApi.disconnect();
     }
   }
 
