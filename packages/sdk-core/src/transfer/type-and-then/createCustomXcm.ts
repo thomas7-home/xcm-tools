@@ -113,18 +113,27 @@ export const createCustomXcm = async <TApi, TRes, TSigner, TCustomChain extends 
 
   const feeAssetLocation = getFeeAssetLocation(context)
 
-  const feeLocLocalized = origin.api.localizeLocation(dest.chain, feeAssetLocation, origin.chain)
+  const feeLocLocalized = normalizeLocation(
+    origin.api.localizeLocation(dest.chain, feeAssetLocation, origin.chain),
+    version
+  )
 
-  const assetLocLocalized = origin.api.localizeLocation(
-    dest.chain,
-    assetInfo.location,
-    origin.chain
+  const assetLocLocalized = normalizeLocation(
+    origin.api.localizeLocation(dest.chain, assetInfo.location, origin.chain),
+    version
   )
 
   const transferredAsset = overriddenAsset?.find(asset => !asset.isFeeAsset)
 
   const depositLocLocalized = transferredAsset
-    ? origin.api.localizeLocation(dest.chain, extractAssetLocation(transferredAsset), origin.chain)
+    ? normalizeLocation(
+        origin.api.localizeLocation(
+          dest.chain,
+          extractAssetLocation(transferredAsset),
+          origin.chain
+        ),
+        version
+      )
     : assetLocLocalized
 
   const createAllOf = (location: TLocation) => ({
@@ -205,7 +214,7 @@ export const createCustomXcm = async <TApi, TRes, TSigner, TCustomChain extends 
         createAsset(
           version,
           normalizeAmount(hopFees + destFee),
-          origin.api.localizeLocation(reserve.chain, feeAssetLocation)
+          normalizeLocation(origin.api.localizeLocation(reserve.chain, feeAssetLocation), version)
         )
       )
 
@@ -288,11 +297,7 @@ export const createCustomXcm = async <TApi, TRes, TSigner, TCustomChain extends 
         ...(refund ? [refund] : []),
         {
           InitiateReserveWithdraw: {
-            assets: {
-              Wild: {
-                AllOf: { id: assetInfo.location, fun: 'Fungible' }
-              }
-            },
+            assets: createAllOf(normalizeLocation(assetInfo.location, version)),
             reserve: destLoc,
             xcm: [buyExecutionAtReserve, depositInstruction, ...setTopic]
           }

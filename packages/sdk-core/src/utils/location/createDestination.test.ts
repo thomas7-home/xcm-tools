@@ -54,6 +54,27 @@ describe('createDestination', () => {
     })
   })
 
+  it('creates V3 snowbridge destination location with object X1 interior', () => {
+    const origin: TSubstrateChain = 'Hydration'
+    const destination: TChain = 'Ethereum'
+    const chainId = 1
+
+    vi.mocked(isSubstrateBridge).mockReturnValue(false)
+    vi.mocked(isExternalChain).mockReturnValue(true)
+    vi.spyOn(mockApi, 'getRelayChainOf').mockReturnValue('Polkadot')
+
+    const location = createDestination(mockApi, Version.V3, origin, destination, chainId)
+
+    expect(location).toEqual({
+      parents: Parents.TWO,
+      interior: {
+        X1: {
+          GlobalConsensus: { Ethereum: { chainId: BigInt(chainId) } }
+        }
+      }
+    })
+  })
+
   it('creates a parachain destination for a parachain-to-parachain transfer', () => {
     const origin: TSubstrateChain = 'AssetHubPolkadot'
     const destination: TSubstrateChain = 'Acala'

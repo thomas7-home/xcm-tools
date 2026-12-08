@@ -50,9 +50,7 @@ export const createDestination = <TApi, TRes, TSigner, TCustomChain extends stri
   if (isExternalDestination) {
     return {
       parents: Parents.TWO,
-      interior: {
-        X1: [getEthereumJunction(api, origin)]
-      }
+      interior: createX1Payload(version, getEthereumJunction(api, origin))
     }
   }
 

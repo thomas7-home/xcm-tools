@@ -863,5 +863,102 @@ describe('createCustomXcm', () => {
 
       expect(generateMessageId).not.toHaveBeenCalled()
     })
+
+    it('wraps InitiateReserveWithdraw AllOf id in Concrete and normalizes X1 locations for Version.V3', async () => {
+      const { isExternalChain } = await import('@paraspell/sdk-common')
+      vi.mocked(isExternalChain).mockImplementation(chain => chain === 'Ethereum')
+      vi.mocked(deepEqual).mockReturnValue(true)
+      vi.mocked(generateMessageId).mockResolvedValue('0xmessage-id-v3')
+      vi.spyOn(mockApi, 'getParaId').mockReturnValue(2034)
+
+      const ethLoc: TLocation = {
+        parents: 2,
+        interior: {
+          X2: [
+            { GlobalConsensus: { Ethereum: { chainId: 1 } } },
+            { AccountKey20: { network: null, key: '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2' } }
+          ]
+        }
+      }
+      const localizedEthLoc: TLocation = {
+        parents: 0,
+        interior: {
+          X1: [
+            { AccountKey20: { network: null, key: '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2' } }
+          ]
+        }
+      }
+      vi.spyOn(mockApi, 'localizeLocation').mockReturnValue(localizedEthLoc)
+
+      const result = await createCustomXcm(
+        {
+          ...mockContext,
+          origin: { chain: 'Hydration', api: mockApi },
+          dest: { chain: 'Ethereum', api: mockApi },
+          reserve: { chain: 'AssetHubPolkadot', api: mockApi },
+          isSnowbridge: true,
+          isRelayAsset: false,
+          assetInfo: { amount: 1000000n, location: ethLoc },
+          options: {
+            ...mockContext.options,
+            version: Version.V3,
+            destination: 'Ethereum',
+            recipient: '0x14f8Aa4Cf4E697cA18F08ce8fDcF8E6410ea97f9',
+            sender: 'ss58-sender'
+          }
+        } as TTypeAndThenCallContext<unknown, unknown, unknown>,
+        2,
+        false,
+        mockContext.assetInfo.amount
+      )
+
+      const withdrawInstr = result.find(
+        (
+          i
+        ): i is Extract<
+          Awaited<ReturnType<typeof createCustomXcm>>[number],
+          { InitiateReserveWithdraw: unknown }
+        > => typeof i === 'object' && i !== null && 'InitiateReserveWithdraw' in i
+      )
+      expect(withdrawInstr).toBeDefined()
+      expect(withdrawInstr?.InitiateReserveWithdraw.assets).toEqual({
+        Wild: {
+          AllOf: {
+            id: { Concrete: ethLoc },
+            fun: 'Fungible'
+          }
+        }
+      })
+
+      const normalizedAccountKey20 = {
+        parents: 0,
+        interior: {
+          X1: { AccountKey20: { network: null, key: '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2' } }
+        }
+      }
+      expect(withdrawInstr?.InitiateReserveWithdraw.xcm[0]).toEqual({
+        BuyExecution: {
+          fees: {
+            id: { Concrete: normalizedAccountKey20 },
+            fun: { Fungible: 1n }
+          },
+          weight_limit: 'Unlimited'
+        }
+      })
+      expect(withdrawInstr?.InitiateReserveWithdraw.xcm[1]).toEqual(
+        expect.objectContaining({
+          DepositAsset: expect.objectContaining({
+            assets: {
+              Wild: {
+                AllOf: {
+                  id: { Concrete: normalizedAccountKey20 },
+                  fun: 'Fungible'
+                }
+              }
+            }
+          })
+        })
+      )
+    })
   })
 })
