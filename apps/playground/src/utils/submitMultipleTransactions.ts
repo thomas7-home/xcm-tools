@@ -1,4 +1,5 @@
-import type { TApiType, TTransactionContext } from '@paraspell/sdk';
+import type { TApiType, TChain, TTransactionContext } from '@paraspell/sdk';
+import { isChainEvm } from '@paraspell/sdk';
 import type { ApiPromise } from '@polkadot/api';
 import type { Signer } from '@polkadot/api/types';
 import type { DedotClient } from 'dedot';
@@ -11,12 +12,17 @@ import { importSdk } from './importSdk';
 import { submitTx } from './submitTransaction';
 
 const selectSigner = (
-  type: string,
-  index: number,
+  chain: TChain,
   signer: TxCreator | Signer,
   evmSigner?: TxCreator | Signer,
-): TxCreator | Signer =>
-  type === 'TRANSFER' && index === 0 ? signer : (evmSigner ?? signer);
+): TxCreator | Signer => (isChainEvm(chain) ? (evmSigner ?? signer) : signer);
+
+const selectSenderAddress = (
+  chain: TChain,
+  senderAddress: string,
+  evmSenderAddress?: string,
+): string =>
+  isChainEvm(chain) ? evmSenderAddress || senderAddress : senderAddress;
 
 const txFromHex = async (
   apiType: TApiType,
@@ -41,6 +47,7 @@ export const submitApiTransactions = async ({
   signer,
   senderAddress,
   evmSigner,
+  evmSenderAddress,
   onStatusChange,
 }: {
   transactions: TApiTransaction[];
@@ -48,6 +55,7 @@ export const submitApiTransactions = async ({
   signer: TxCreator | Signer;
   senderAddress: string;
   evmSigner?: TxCreator | Signer;
+  evmSenderAddress?: string;
   onStatusChange?: (status: TProgressSwapEvent) => void;
 }) => {
   const { createChainClient } = await importSdk(apiType);
@@ -66,8 +74,8 @@ export const submitApiTransactions = async ({
       apiType,
       api,
       tx,
-      selectSigner(type, index, signer, evmSigner),
-      senderAddress,
+      selectSigner(chain, signer, evmSigner),
+      selectSenderAddress(chain, senderAddress, evmSenderAddress),
     );
   }
 
@@ -84,6 +92,7 @@ export const submitSdkTransactions = async ({
   signer,
   senderAddress,
   evmSigner,
+  evmSenderAddress,
   onStatusChange,
 }: {
   txContexts: TTransactionContext<TApi, TTransaction>[];
@@ -91,6 +100,7 @@ export const submitSdkTransactions = async ({
   signer: TxCreator | Signer;
   senderAddress: string;
   evmSigner?: TxCreator | Signer;
+  evmSenderAddress?: string;
   onStatusChange?: (status: TProgressSwapEvent) => void;
 }) => {
   for (const [index, txContext] of txContexts.entries()) {
@@ -104,8 +114,8 @@ export const submitSdkTransactions = async ({
       apiType,
       txContext.api,
       txContext.tx,
-      selectSigner(txContext.type, index, signer, evmSigner),
-      senderAddress,
+      selectSigner(txContext.chain, signer, evmSigner),
+      selectSenderAddress(txContext.chain, senderAddress, evmSenderAddress),
     );
   }
 

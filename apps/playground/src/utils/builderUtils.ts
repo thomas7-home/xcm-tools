@@ -165,6 +165,12 @@ export const buildApiPayload = (
     amount: c.isMax ? 'ALL' : c.amount,
   }));
 
+  const {
+    evmSigner: _evmSigner,
+    evmInjectorAddress,
+    ...restSwapOptions
+  } = swapOptions;
+
   return {
     ...safeFormValues,
     ...(options !== undefined ? { options } : {}),
@@ -175,8 +181,11 @@ export const buildApiPayload = (
     formValues.transformedCurrencyTo?.isCustomCurrency
       ? {
           swapOptions: {
-            ...formValues.swapOptions,
+            ...restSwapOptions,
             currencyTo: determineCurrency(formValues.transformedCurrencyTo),
+            ...(evmInjectorAddress
+              ? { evmSenderAddress: evmInjectorAddress }
+              : {}),
           },
         }
       : {}),

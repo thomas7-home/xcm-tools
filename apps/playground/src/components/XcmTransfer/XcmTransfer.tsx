@@ -544,6 +544,8 @@ export const XcmTransfer = () => {
             signer,
             senderAddress: sender,
             evmSigner: formValues.swapOptions.evmSigner,
+            evmSenderAddress:
+              formValues.swapOptions.evmInjectorAddress || undefined,
             onStatusChange:
               transactions.length > 1 ? onStatusChange : undefined,
           });
@@ -592,6 +594,8 @@ export const XcmTransfer = () => {
             signer,
             senderAddress: sender,
             evmSigner: formValues.swapOptions.evmSigner,
+            evmSenderAddress:
+              formValues.swapOptions.evmInjectorAddress || undefined,
             onStatusChange: txContexts.length > 1 ? onStatusChange : undefined,
           });
 
