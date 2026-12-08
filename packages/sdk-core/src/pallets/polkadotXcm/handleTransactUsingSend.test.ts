@@ -1,10 +1,15 @@
-import { Version } from '@paraspell/sdk-common'
+import { Parents, Version } from '@paraspell/sdk-common'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PolkadotApi } from '../../api'
 import { UnsupportedOperationError } from '../../errors'
 import type { TPolkadotXCMTransferOptions } from '../../types'
-import { addXcmVersionHeader, createBeneficiaryLocation, createDestination } from '../../utils'
+import {
+  addXcmVersionHeader,
+  createAsset,
+  createBeneficiaryLocation,
+  createDestination
+} from '../../utils'
 import { createBuyExecution } from './createBuyExecution'
 import { createTransactInstructions } from './createTransact'
 import { handleTransactUsingSend } from './handleTransactUsingSend'
@@ -22,11 +27,19 @@ vi.mock('./createTransact', () => ({
 describe('handleTransactUsingSend', () => {
   let api: PolkadotApi<unknown, unknown, unknown>
 
+  const localizedDestLocation = { parents: Parents.ONE, interior: { Here: null } }
+  const destAsset = {
+    id: localizedDestLocation,
+    fun: { Fungible: 1000n }
+  }
+
   beforeEach(() => {
     api = {
-      getXcmPallet: vi.fn().mockReturnValue('PolkadotXcm')
+      getXcmPallet: vi.fn().mockReturnValue('PolkadotXcm'),
+      localizeLocation: vi.fn().mockReturnValue(localizedDestLocation)
     } as unknown as PolkadotApi<unknown, unknown, unknown>
     vi.mocked(addXcmVersionHeader).mockImplementation(obj => obj)
+    vi.mocked(createAsset).mockReturnValue(destAsset)
     vi.mocked(createBeneficiaryLocation).mockReturnValue({
       parents: 0,
       interior: 'Here'
@@ -44,7 +57,17 @@ describe('handleTransactUsingSend', () => {
       address: '5FMockAddress',
       paraIdTo: 2000,
       version: Version.V4,
-      asset: {},
+      asset: {
+        id: { parents: Parents.ZERO, interior: { Here: null } },
+        fun: { Fungible: 1000n }
+      },
+      assetInfo: {
+        symbol: 'DOT',
+        decimals: 10,
+        existentialDeposit: '1000',
+        amount: 1000n,
+        location: { parents: Parents.ONE, interior: { Here: null } }
+      },
       transactOptions: {
         call: '0x1234'
       },
@@ -76,12 +99,23 @@ describe('handleTransactUsingSend', () => {
   })
 
   describe('Message construction', () => {
-    it('should construct message with correct XCM instructions in order', async () => {
+    it('should construct message with destination-localized asset and correct XCM instructions in order', async () => {
       const options = createMockOptions()
+      const localizeLocationSpy = vi.spyOn(api, 'localizeLocation')
 
       const result = await handleTransactUsingSend(options)
 
-      expect(createBuyExecution).toHaveBeenCalledWith(options.asset)
+      expect(localizeLocationSpy).toHaveBeenCalledWith(
+        options.destChain,
+        options.assetInfo.location,
+        options.chain
+      )
+      expect(createAsset).toHaveBeenCalledWith(
+        options.version,
+        options.assetInfo.amount,
+        localizedDestLocation
+      )
+      expect(createBuyExecution).toHaveBeenCalledWith(destAsset)
       expect(createTransactInstructions).toHaveBeenCalledWith(
         api,
         options.transactOptions,
@@ -97,7 +131,7 @@ describe('handleTransactUsingSend', () => {
 
       const expectedMessage = [
         {
-          WithdrawAsset: [options.asset]
+          WithdrawAsset: [destAsset]
         },
         { BuyExecution: 'feeInstruction' },
         { Transact: 'transactInstruction' },

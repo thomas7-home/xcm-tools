@@ -4,6 +4,7 @@ import type { TPolkadotXCMTransferOptions, TSerializedExtrinsics } from '../../t
 import {
   addXcmVersionHeader,
   assertAddressIsString,
+  createAsset,
   createBeneficiaryLocation,
   createDestination
 } from '../../utils'
@@ -23,7 +24,6 @@ export const handleTransactUsingSend = async <
   destChain,
   recipient,
   paraIdTo,
-  asset,
   assetInfo,
   feeAssetInfo,
   overriddenAsset,
@@ -60,11 +60,17 @@ export const handleTransactUsingSend = async <
     recipient
   )
 
+  const destAsset = createAsset(
+    version,
+    assetInfo.amount,
+    api.localizeLocation(destChain, assetInfo.location, chain)
+  )
+
   const message = [
     {
-      WithdrawAsset: [asset]
+      WithdrawAsset: [destAsset]
     },
-    ...createBuyExecution(asset),
+    ...createBuyExecution(destAsset),
     ...transactInstructions,
     {
       RefundSurplus: undefined

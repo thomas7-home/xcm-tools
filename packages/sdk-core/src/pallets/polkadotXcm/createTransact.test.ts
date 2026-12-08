@@ -9,6 +9,7 @@ describe('createTransactInstructions', () => {
   const mockApi = {
     clone: vi.fn(),
     init: vi.fn(),
+    disconnect: vi.fn(),
     txFromHex: vi.fn(),
     getPaymentInfo: vi.fn(),
     encodeTx: vi.fn((hex: string) => ({ encoded: hex }))
@@ -86,6 +87,18 @@ describe('createTransactInstructions', () => {
     expect(initSpy).toHaveBeenCalledWith('Polkadot')
     expect(txFromHexSpy).toHaveBeenCalledWith('0xdeadbeef')
     expect(paymentInfoSpy).toHaveBeenCalledWith('tx', 'address')
+    expect(vi.spyOn(mockApi, 'disconnect')).toHaveBeenCalledTimes(1)
+  })
+
+  it('disconnects destApi even when weight estimation throws', async () => {
+    const disconnectSpy = vi.spyOn(mockApi, 'disconnect')
+    vi.spyOn(mockApi, 'getPaymentInfo').mockRejectedValueOnce(new Error('rpc error'))
+
+    await expect(
+      createTransactInstructions(mockApi, baseOptions, Version.V4, 'Polkadot', 'address')
+    ).rejects.toThrow('rpc error')
+
+    expect(disconnectSpy).toHaveBeenCalled()
   })
 
   it('does not estimate weight for V5 and above', async () => {
